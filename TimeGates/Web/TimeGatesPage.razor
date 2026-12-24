@@ -1,0 +1,171 @@
+@page "/timegates"
+@namespace TimeGates.Web
+@attribute [Authorize(Policy = "Administrator")]
+@layout BaseMudBlazorLayout
+@implements IAsyncDisposable
+@inject TimeGatesConfigStore Store
+@inject ISnackbar Snackbar
+@inject IJSRuntime Js
+
+<PageTitle>TimeGates</PageTitle>
+
+<div @ref="_root">
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4" Wrap="Wrap.Wrap">
+        <div>
+            <MudText Typo="Typo.h4">TimeGates</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                How long the story makes you wait. Times are in minutes, 0 = no wait
+            </MudText>
+        </div>
+        <MudStack Row="true" Spacing="2">
+            <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@Icons.Material.Filled.Refresh"
+                       OnClick="Reload" Disabled="_saving">Reload config.json</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.RestartAlt"
+                       OnClick="ResetToDefaults" Disabled="_saving">All to default</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                       OnClick="SaveAsync" Disabled="_saving">Save &amp; apply</MudButton>
+        </MudStack>
+    </MudStack>
+
+    @if (_dirty)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4">You have unsaved changes.</MudAlert>
+    }
+
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+        Changes apply to the server right away, including waits and crafts that are already running. Restart the game to see them there.
+    </MudAlert>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudSwitch T="bool" Value="_edit.Enabled" ValueChanged="v => Set(() => _edit.Enabled = v)" Color="Color.Primary"
+                   Label="@(_edit.Enabled ? "Enabled" : "Disabled (all times at default)")" />
+    </MudPaper>
+
+    <TimeGateTable Title="Story waits" Description="Time until a trader or contact gets back to you, counted from finishing the previous step."
+                   Gates="TimeGateCatalog.Waits" Settings="_edit.StoryWaits" Changed="MarkDirty" />
+    <TimeGateTable Title="Story crafts" Description="Hideout crafts the story asks for. Your Crafting skill shortens these further, and the server's minimum is 5 seconds."
+                   Gates="TimeGateCatalog.Crafts" Settings="_edit.StoryCrafts" Changed="MarkDirty" />
+
+    <MudPaper Class="pa-4 mt-4" Elevation="0" Outlined="true">
+        <MudSwitch T="bool" Value="_edit.LogChangesToServerConsole" ValueChanged="v => Set(() => _edit.LogChangesToServerConsole = v)"
+                   Color="Color.Primary" Label="Log applied times to the server console" />
+        <MudSwitch T="bool" Value="_edit.LogStoryWaitsEvery2Minutes" ValueChanged="v => Set(() => _edit.LogStoryWaitsEvery2Minutes = v)"
+                   Color="Color.Primary" Label="Log time left on running story waits to the server console every 2 minutes (not crafts)" />
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            Saved to @Store.ConfigPath. You can also edit that file by hand, then click Reload config.json or restart the server.
+        </MudText>
+    </MudPaper>
+</MudContainer>
+</div>
+
+@code {
+    private TimeGatesConfig _edit = new();
+    private ElementReference _root;
+    private IJSObjectReference? _script;
+    private bool _dirty;
+    private bool _saving;
+
+    protected override void OnInitialized()
+    {
+        _edit = Store.Config.Clone();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                _script = await Js.InvokeAsync<IJSObjectReference>("import", "./TimeGates/js/timegates.js?v=1.0.0");
+                await _script.InvokeVoidAsync("attach", _root);
+            }
+            else if (_script is not null)
+            {
+                await _script.InvokeVoidAsync("refresh", _root);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // Page was closed
+        }
+    }
+
+    private void MarkDirty()
+    {
+        _dirty = true;
+    }
+
+    private void Set(Action change)
+    {
+        change();
+        _dirty = true;
+    }
+
+    private void Reload()
+    {
+        try
+        {
+            Store.ReloadFromDisk();
+            _edit = Store.Config.Clone();
+            _dirty = false;
+            Snackbar.Add("Loaded and applied config.json", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"config.json could not be read, nothing changed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void ResetToDefaults()
+    {
+        _edit = new TimeGatesConfig
+        {
+            Enabled = _edit.Enabled,
+            LogChangesToServerConsole = _edit.LogChangesToServerConsole,
+            LogStoryWaitsEvery2Minutes = _edit.LogStoryWaitsEvery2Minutes,
+        };
+        _dirty = true;
+        Snackbar.Add("All times set to default. Click Save & apply to keep them.", Severity.Info);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_edit.StoryWaits.Concat(_edit.StoryCrafts).FirstOrDefault(x => x.Minutes is null) is { } empty)
+        {
+            Snackbar.Add($"Enter a time for \"{empty.WaitingFor}\" first (0 = no wait).", Severity.Error);
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            await Store.SaveAndApplyAsync(_edit, CancellationToken.None);
+            _dirty = false;
+            Snackbar.Add("Times saved and applied", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Saving failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_script is not null)
+            {
+                await _script.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // Page was closed
+        }
+    }
+}

@@ -1,0 +1,11 @@
+D:\Development\TimeGates\src\TimeGates\bin\Release\net10.0\TimeGates.dll
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\EmbeddedAttribute.cs
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\ValidatableTypeAttribute.cs
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\TimeGates.csproj.AssemblyReference.cache
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\TimeGates.GeneratedMSBuildEditorConfig.editorconfig
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\TimeGates.AssemblyInfoInputs.cache
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\TimeGates.AssemblyInfo.cs
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\TimeGates.csproj.CoreCompileInputs.cache
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\TimeGates.dll
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\refint\TimeGates.dll
+D:\Development\TimeGates\src\TimeGates\obj\Release\net10.0\ref\TimeGates.dll

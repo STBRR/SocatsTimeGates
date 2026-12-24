@@ -1,0 +1,58 @@
+@namespace TimeGates.Web
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudText Typo="Typo.h6">@Title</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@Description</MudText>
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Chapter</th>
+                <th>Waiting for</th>
+                <th style="width: 170px">Time (minutes)</th>
+                <th style="width: 200px">That is</th>
+                <th style="width: 230px">Default</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var (gate, setting) in Gates.Zip(Settings))
+            {
+                <tr @key="gate.Key" data-tg-row="@gate.Key" data-tg-max="@TimeGatesConfig.MaxMinutes">
+                    <td>@gate.Chapter</td>
+                    <td>
+                        @gate.Name
+                        @if (gate.Note is not null)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@gate.Note</MudText>
+                        }
+                    </td>
+                    <td>
+                        <MudNumericField T="double?" Value="setting.Minutes" ValueChanged="v => OnChanged(setting, v)"
+                                         Min="0" Max="TimeGatesConfig.MaxMinutes" Step="5" Format="0.##"
+                                         Culture="System.Globalization.CultureInfo.InvariantCulture"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense"
+                                         aria-label="@($"{gate.Name}, minutes")" />
+                    </td>
+                    @* Text is written by timegates.js *@
+                    <td><strong data-tg-readable aria-live="polite"></strong></td>
+                    <td class="mud-text-secondary">
+                        @gate.DefaultMinutes.ToString("0.##") (<span data-tg-minutes="@gate.DefaultMinutes"></span>)
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Description { get; set; } = "";
+    [Parameter] public IReadOnlyList<TimeGate> Gates { get; set; } = [];
+    [Parameter] public List<TimeGateSetting> Settings { get; set; } = [];
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private Task OnChanged(TimeGateSetting setting, double? minutes)
+    {
+        setting.Minutes = minutes;
+        return Changed.InvokeAsync();
+    }
+}
